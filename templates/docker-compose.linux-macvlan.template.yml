@@ -1,0 +1,53 @@
+# Linux host (bare metal or a VM with MAC spoofing on). Each go2rtc container gets its
+# own LAN IP *and* MAC via macvlan. Note: the host itself cannot reach macvlan containers;
+# test from another machine.
+#   docker compose up -d --build
+
+services:
+  bambu-status:
+    build: ./status
+    image: bambu-status:local
+    container_name: bambu-status
+    restart: unless-stopped
+    volumes:
+      - ./status/printers.json:/config/printers.json:ro
+      - printer-status:/status
+
+  bambu-NAME1:
+    image: alexxit/go2rtc:latest
+    container_name: bambu-NAME1
+    restart: unless-stopped
+    depends_on: [bambu-status]
+    volumes:
+      - ./go2rtc-NAME1.yaml:/config/go2rtc.yaml:ro
+      - printer-status:/status:ro
+    networks:
+      lan:
+        ipv4_address: CAMERA_IP1
+    mac_address: "02:42:c0:a8:00:01"   # locally administered, unique per container
+
+  bambu-NAME2:
+    image: alexxit/go2rtc:latest
+    container_name: bambu-NAME2
+    restart: unless-stopped
+    depends_on: [bambu-status]
+    volumes:
+      - ./go2rtc-NAME2.yaml:/config/go2rtc.yaml:ro
+      - printer-status:/status:ro
+    networks:
+      lan:
+        ipv4_address: CAMERA_IP2
+    mac_address: "02:42:c0:a8:00:02"
+
+networks:
+  lan:
+    driver: macvlan
+    driver_opts:
+      parent: eth0          # host NIC name (ip a)
+    ipam:
+      config:
+        - subnet: 192.168.1.0/24
+          gateway: 192.168.1.1
+
+volumes:
+  printer-status:

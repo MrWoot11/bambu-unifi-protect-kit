@@ -1,0 +1,20 @@
+# go2rtc for ONE Bambu printer = ONE camera in UniFi Protect.
+# Copy to go2rtc-<NAME>.yaml and replace: NAME, PRINTER_IP, ACCESS_CODE, ONVIF_USER, ONVIF_PASS.
+# NAME must match the "name" in status/printers.json (it picks /status/NAME.txt).
+
+api:
+  listen: ":80"            # ONVIF + web UI (the container has its own IP, so no clash)
+  username: ONVIF_USER
+  password: ONVIF_PASS
+
+rtsp:
+  listen: ":554"
+
+streams:
+  # Printer RTSPS stream re-encoded with the status line burned in.
+  # Keep "-x264-params sliced-threads=0:slices=1": Protect only draws the first slice of a frame.
+  # Keep "-f mpegts -": publishing back with "-f rtsp {output}" stalls and restarts every ~25 s.
+  NAME: 'exec:ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i rtsps://bblp:ACCESS_CODE@PRINTER_IP:322/streaming/live/1 -an -vf drawtext=fontfile=/usr/share/fonts/droid/DroidSans-Bold.ttf:textfile=/status/NAME.txt:reload=1:expansion=none:fontsize=40:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=14:x=24:y=24 -c:v libx264 -preset veryfast -tune zerolatency -x264-params sliced-threads=0:slices=1 -profile:v high -pix_fmt yuv420p -g 60 -b:v 4M -maxrate 6M -bufsize 8M -f mpegts -'
+
+  # Without the status overlay (no re-encode, ~0 CPU), use this instead:
+  # NAME: rtspx://bblp:ACCESS_CODE@PRINTER_IP:322/streaming/live/1

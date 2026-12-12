@@ -1,0 +1,42 @@
+# Windows + Docker Desktop (Linux containers). Each printer's go2rtc is published only on
+# its own secondary IP of the LAN NIC, so Protect sees one camera per IP.
+# Run scripts\setup-network.ps1 (as admin) first so those IPs exist.
+# Add one bambu-<NAME> block per printer.
+#   docker compose up -d --build
+
+services:
+  bambu-status:
+    build: ./status
+    image: bambu-status:local
+    container_name: bambu-status
+    restart: unless-stopped
+    volumes:
+      - ./status/printers.json:/config/printers.json:ro
+      - printer-status:/status
+
+  bambu-NAME1:
+    image: alexxit/go2rtc:latest
+    container_name: bambu-NAME1
+    restart: unless-stopped
+    depends_on: [bambu-status]
+    volumes:
+      - ./go2rtc-NAME1.yaml:/config/go2rtc.yaml:ro
+      - printer-status:/status:ro
+    ports:
+      - "CAMERA_IP1:80:80"
+      - "CAMERA_IP1:554:554"
+
+  bambu-NAME2:
+    image: alexxit/go2rtc:latest
+    container_name: bambu-NAME2
+    restart: unless-stopped
+    depends_on: [bambu-status]
+    volumes:
+      - ./go2rtc-NAME2.yaml:/config/go2rtc.yaml:ro
+      - printer-status:/status:ro
+    ports:
+      - "CAMERA_IP2:80:80"
+      - "CAMERA_IP2:554:554"
+
+volumes:
+  printer-status:

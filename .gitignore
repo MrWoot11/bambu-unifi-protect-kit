@@ -1,0 +1,5 @@
+# Filled-in files contain printer access codes: never commit them.
+/go2rtc-*.yaml
+/docker-compose.yml
+/status/printers.json
+*.bak*

@@ -1,0 +1,3 @@
+[
+  {"name": "x1c", "ip": "PRINTER_IP", "access_code": "ACCESS_CODE", "serial": "SERIAL_FROM_get-printer-serial.ps1"}
+]
