@@ -4,8 +4,7 @@
 # Per printer: one bambu-<NAME> (go2rtc, RTSP :554) + one onvif-<NAME> (ONVIF/HTTP :80).
 #   docker compose up -d --build
 #
-# onvif-<NAME> passes everything to go2rtc but (a) reports each profile's real size, so
-# Protect's Low channel is the small NAME_sub stream, and (b) logs in to go2rtc itself for
+# onvif-<NAME> passes everything to go2rtc but (a) reports the stream's real size, and (b) logs in to go2rtc itself for
 # the snapshot URL only. Protect sends a garbled login for third-party snapshots; without (b)
 # the tiles in the Protect iPhone app grid stay grey. RTSP :554 has no login anyway.
 
@@ -41,11 +40,6 @@ services:
       UPSTREAM_AUTH: ONVIF_USER:ONVIF_PASS
       MAIN_WIDTH: "1920"        # real main stream size (ffprobe)
       MAIN_HEIGHT: "1080"
-      SUB_WIDTH: "640"          # real NAME1_sub size (ffprobe)
-      SUB_HEIGHT: "360"
-      SUB_FPS: "15"
-      SUB_KBPS: "600"
-      SUB_GOV: "30"
     ports:
       - "CAMERA_IP1:80:80"
 
@@ -71,11 +65,6 @@ services:
       UPSTREAM_AUTH: ONVIF_USER:ONVIF_PASS
       MAIN_WIDTH: "1920"
       MAIN_HEIGHT: "1080"
-      SUB_WIDTH: "640"
-      SUB_HEIGHT: "360"
-      SUB_FPS: "15"
-      SUB_KBPS: "600"
-      SUB_GOV: "30"
     ports:
       - "CAMERA_IP2:80:80"
 

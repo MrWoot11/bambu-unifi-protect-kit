@@ -21,8 +21,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 UPSTREAM = os.environ["UPSTREAM"]
 SUFFIX = os.environ.get("SUB_SUFFIX", "_sub")
-SUB = dict(w=os.environ["SUB_WIDTH"], h=os.environ["SUB_HEIGHT"], fps=os.environ.get("SUB_FPS", "15"),
+# SUB_* are optional. Without SUB_WIDTH/SUB_HEIGHT, *_sub profiles are passed through as go2rtc
+# reports them. (A separately re-encoded low-res substream made Protect drop and reopen its Low
+# connection every ~10 s, so the kit no longer uses one.)
+SUB = dict(w=os.environ.get("SUB_WIDTH"), h=os.environ.get("SUB_HEIGHT"), fps=os.environ.get("SUB_FPS", "15"),
            kbps=os.environ.get("SUB_KBPS", "600"), gov=os.environ.get("SUB_GOV", "30"))
+SUB_ON = bool(SUB["w"] and SUB["h"])
 MAIN_W, MAIN_H = os.environ.get("MAIN_WIDTH"), os.environ.get("MAIN_HEIGHT")
 SUB_TOKEN = "vec_sub"
 # UPSTREAM_AUTH=user:pass -> /api/frame.jpeg is answered without a login (RTSP :554 is open anyway).
@@ -57,7 +61,7 @@ ENC = re.compile(r"<tt:VideoEncoderConfiguration\b.*?</tt:VideoEncoderConfigurat
 
 def fix_profile(m):
     block = m.group(0)
-    is_sub = re.search(r'token="[^"]*' + re.escape(SUFFIX) + '"', block.split(">", 1)[0])
+    is_sub = SUB_ON and re.search(r'token="[^"]*' + re.escape(SUFFIX) + '"', block.split(">", 1)[0])
     return ENC.sub(lambda e: sub_encoder(e.group(0)) if is_sub else main_encoder(e.group(0)), block)
 
 
@@ -69,16 +73,16 @@ def rewrite(req, resp):
         m = re.search(r"<tt:VideoEncoderConfigurations\b.*?</tt:VideoEncoderConfigurations>", resp, re.S)
         if m:
             main = main_encoder(m.group(0))
-            resp = resp.replace(m.group(0), main + sub_encoder(m.group(0)))
+            resp = resp.replace(m.group(0), main + (sub_encoder(m.group(0)) if SUB_ON else ""))
     # GetVideoEncoderConfiguration (request was mapped vec_sub -> vec)
     if "GetVideoEncoderConfigurationResponse" in resp:
-        if SUB_TOKEN in req:
+        if SUB_ON and SUB_TOKEN in req:
             resp = ENC.sub(lambda e: sub_encoder(e.group(0)), resp)
         else:
             resp = ENC.sub(lambda e: main_encoder(e.group(0)), resp)
     # GetVideoEncoderConfigurationOptions for a profile or config
     if "GetVideoEncoderConfigurationOptionsResponse" in resp:
-        if SUFFIX + "<" in req or SUB_TOKEN in req:
+        if SUB_ON and (SUFFIX + "<" in req or SUB_TOKEN in req):
             resp = re.sub(r"<tt:ResolutionsAvailable>.*?</tt:ResolutionsAvailable>",
                           f"<tt:ResolutionsAvailable><tt:Width>{SUB['w']}</tt:Width><tt:Height>{SUB['h']}</tt:Height></tt:ResolutionsAvailable>", resp, flags=re.S)
         elif MAIN_W and MAIN_H:
@@ -99,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(length) if length else None
         onvif = self.path.startswith("/onvif/")
         req_text = body.decode("utf-8", "replace") if (onvif and body) else ""
-        if onvif and body and SUB_TOKEN in req_text:
+        if SUB_ON and onvif and body and SUB_TOKEN in req_text:
             body = req_text.replace(f">{SUB_TOKEN}<", ">vec<").encode()
         headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP and k.lower() != "content-length"}
         if SNAPSHOT_AUTH and self.command in ("GET", "HEAD") and self.path.split("?", 1)[0] == "/api/frame.jpeg":

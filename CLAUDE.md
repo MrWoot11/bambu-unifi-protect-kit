@@ -71,14 +71,14 @@ shared copy of the kit.
    and fill in NAME, PRINTER_IP, ACCESS_CODE, ONVIF_USER, ONVIF_PASS. Fill `status/printers.json`
    (`name` must equal the stream NAME). Build `docker-compose.yml` from the matching template,
    with one `bambu-<name>` + `onvif-<name>` pair per printer. Fill in the onvif-<name> settings:
-   UPSTREAM_AUTH = ONVIF user:pass, and MAIN_/SUB_WIDTH/HEIGHT = the real stream sizes. Get
-   those after the first start, then fix them and `up -d` again:
-   `docker exec bambu-<name> ffprobe -v error -rtsp_transport tcp -select_streams v -show_entries stream=width,height -of csv=p=0 rtsp://127.0.0.1:554/<name>_sub`
-   (and `<name>` for the main stream). On macvlan, set go2rtc `api: listen: ":1984"`. Confirm before pulling images (`alexxit/go2rtc`,
+   UPSTREAM_AUTH = ONVIF user:pass, and MAIN_WIDTH/MAIN_HEIGHT = the real stream size. Get
+   it after the first start, then fix it and `up -d` again:
+   `docker exec bambu-<name> ffprobe -v error -rtsp_transport tcp -select_streams v -show_entries stream=width,height -of csv=p=0 rtsp://127.0.0.1:554/<name>`
+   Don't add a separate low-res `_sub` stream (see pitfalls). On macvlan, set go2rtc `api: listen: ":1984"`. Confirm before pulling images (`alexxit/go2rtc`,
    `python:3.12-alpine`), then run `docker compose up -d --build`.
 
 6. **Verify each camera:** `scripts\test-camera.ps1 -Ip <camIP> -Stream <name> -Container bambu-<name> -User .. -Pass ..`
-   Expect: web UI 200, ONVIF Model `go2rtc` + profiles `<name>` and `<name>_sub`, a real
+   Expect: web UI 200, ONVIF Model `go2rtc` + a profile named after the stream, a real
    snapshot (look at it), **30 slices in 30 frames**, and the same producer id after 20 s.
    `docker logs bambu-status` should show each printer `connected` and its state.
 
@@ -104,8 +104,9 @@ shared copy of the kit.
 | `New-NetIPAddress` fails on the NIC | NIC is on DHCP, or the session isn't elevated. `setup-network.ps1` handles both when run as admin. |
 | Port 322 closed | LAN Only Liveview is off on the printer. |
 | Two cameras share one MAC (Windows mode) | Worked fine in Protect: both adopted as separate cameras. If a Protect version merges them, use the Linux/macvlan template in a Hyper-V VM with `Set-VMNetworkAdapter -MacAddressSpoofing On`. |
-| Camera plays when opened, but its tile is grey in the **iPhone app's** grid (on the camera page: a play button) | The grid draws third-party cameras from snapshots. Protect sends a **garbled Basic login** when fetching a third-party snapshot URL, go2rtc answers 401, and Protect's `/proxy/protect/api/cameras/<id>/snapshot` returns 500. Fixed by `onvif-proxy` with `UPSTREAM_AUTH` (logs in itself, for `/api/frame.jpeg` only). Check: that Protect endpoint should return 200 image/jpeg. Tried first with no effect: audio track, faster keyframes, the substream alone. After the fix, the iPhone grid shows a **still** that refreshes, not live video; tapping plays live. The web Live View plays them live. Protect's "Stream Compatibility Mode" = Improved didn't change the app. Nothing found on the bridge side to make the app grid live. |
-| Protect's Low channel shows 1920×1080 / 8 Mbps | go2rtc reports every ONVIF profile as 1920×1080. `onvif-proxy` reports the real sizes (MAIN_/SUB_ settings). Protect reads profiles only at adoption: remove and re-adopt after changing them. |
+| Camera plays when opened, but its tile is grey in the **iPhone app's** grid (on the camera page: a play button) | The grid draws third-party cameras from snapshots. Protect sends a **garbled Basic login** when fetching a third-party snapshot URL, go2rtc answers 401, and Protect's `/proxy/protect/api/cameras/<id>/snapshot` returns 500. Fixed by `onvif-proxy` with `UPSTREAM_AUTH` (logs in itself, for `/api/frame.jpeg` only). Check: that Protect endpoint should return 200 image/jpeg. Tried first with no effect: audio track, faster keyframes, a low-res substream. After the fix, the iPhone grid shows a **still** that refreshes, not live video; tapping plays live. The web Live View plays them live. Protect's "Stream Compatibility Mode" = Improved didn't change the app. Nothing found on the bridge side to make the app grid live. |
+| Web view keeps reloading the stream every few seconds | A separately re-encoded low-res `_sub` profile (640 wide, 15 fps): Protect used it as its Low channel but dropped and reopened that connection about every 10 s. Watch the consumer ids in go2rtc `/api/streams`: Protect's (UA `Media Server (www.ui.com)`) should keep the same id. Fix: one profile only, the main stream. If a camera was already adopted with a `_sub` profile, serve the main stream under that name (`<name>_sub: rtsp://127.0.0.1:554/<name>`) rather than re-adopting. |
+| ONVIF reports 1920×1080 / 8 Mbps for any stream | go2rtc reports every profile like that. `onvif-proxy` reports the real size (MAIN_WIDTH/MAIN_HEIGHT). Protect reads profiles only at adoption. |
 | Overlay status looks wrong for the printer | Printer IPs/names swapped. Verify with the user (step 3). |
 
 ## Facts worth knowing

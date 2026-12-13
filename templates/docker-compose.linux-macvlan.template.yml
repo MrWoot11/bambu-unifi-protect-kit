@@ -44,11 +44,6 @@ services:
       UPSTREAM_AUTH: ONVIF_USER:ONVIF_PASS
       MAIN_WIDTH: "1920"        # real main stream size (ffprobe)
       MAIN_HEIGHT: "1080"
-      SUB_WIDTH: "640"          # real NAME1_sub size (ffprobe)
-      SUB_HEIGHT: "360"
-      SUB_FPS: "15"
-      SUB_KBPS: "600"
-      SUB_GOV: "30"
 
   bambu-NAME2:
     image: alexxit/go2rtc:latest
@@ -75,11 +70,6 @@ services:
       UPSTREAM_AUTH: ONVIF_USER:ONVIF_PASS
       MAIN_WIDTH: "1920"
       MAIN_HEIGHT: "1080"
-      SUB_WIDTH: "640"
-      SUB_HEIGHT: "360"
-      SUB_FPS: "15"
-      SUB_KBPS: "600"
-      SUB_GOV: "30"
 
 networks:
   lan:
