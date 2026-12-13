@@ -8,6 +8,11 @@ printer's live status burned into the picture:
 No Home Assistant or cloud. It runs in Docker on an always-on machine on the same network
 (tested on Windows Server 2022 with Docker Desktop; Linux works too).
 
+## ⬇️ Download
+
+**[Download the kit (zip)](https://github.com/MrWoot11/bambu-unifi-protect-kit/releases/latest/download/bambu-unifi-protect-kit.zip)**: latest release. Older versions are on the
+[Releases page](https://github.com/MrWoot11/bambu-unifi-protect-kit/releases).
+
 ## What you need
 - One or more Bambu printers with **LAN Only Liveview** turned on, plus their IP and LAN access code
 - UniFi Protect (third-party camera adoption)
