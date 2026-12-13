@@ -1,8 +1,13 @@
 # Windows + Docker Desktop (Linux containers). Each printer's go2rtc is published only on
 # its own secondary IP of the LAN NIC, so Protect sees one camera per IP.
 # Run scripts\setup-network.ps1 (as admin) first so those IPs exist.
-# Add one bambu-<NAME> block per printer.
+# Per printer: one bambu-<NAME> (go2rtc, RTSP :554) + one onvif-<NAME> (ONVIF/HTTP :80).
 #   docker compose up -d --build
+#
+# onvif-<NAME> passes everything to go2rtc but (a) reports each profile's real size, so
+# Protect's Low channel is the small NAME_sub stream, and (b) logs in to go2rtc itself for
+# the snapshot URL only. Protect sends a garbled login for third-party snapshots; without (b)
+# the tiles in the Protect iPhone app grid stay grey. RTSP :554 has no login anyway.
 
 services:
   bambu-status:
@@ -23,8 +28,26 @@ services:
       - ./go2rtc-NAME1.yaml:/config/go2rtc.yaml:ro
       - printer-status:/status:ro
     ports:
-      - "CAMERA_IP1:80:80"
       - "CAMERA_IP1:554:554"
+
+  onvif-NAME1:
+    build: ./onvif-proxy
+    image: onvif-proxy:local
+    container_name: onvif-NAME1
+    restart: unless-stopped
+    depends_on: [bambu-NAME1]
+    environment:
+      UPSTREAM: bambu-NAME1:80
+      UPSTREAM_AUTH: ONVIF_USER:ONVIF_PASS
+      MAIN_WIDTH: "1920"        # real main stream size (ffprobe)
+      MAIN_HEIGHT: "1080"
+      SUB_WIDTH: "640"          # real NAME1_sub size (ffprobe)
+      SUB_HEIGHT: "360"
+      SUB_FPS: "15"
+      SUB_KBPS: "600"
+      SUB_GOV: "30"
+    ports:
+      - "CAMERA_IP1:80:80"
 
   bambu-NAME2:
     image: alexxit/go2rtc:latest
@@ -35,8 +58,26 @@ services:
       - ./go2rtc-NAME2.yaml:/config/go2rtc.yaml:ro
       - printer-status:/status:ro
     ports:
-      - "CAMERA_IP2:80:80"
       - "CAMERA_IP2:554:554"
+
+  onvif-NAME2:
+    build: ./onvif-proxy
+    image: onvif-proxy:local
+    container_name: onvif-NAME2
+    restart: unless-stopped
+    depends_on: [bambu-NAME2]
+    environment:
+      UPSTREAM: bambu-NAME2:80
+      UPSTREAM_AUTH: ONVIF_USER:ONVIF_PASS
+      MAIN_WIDTH: "1920"
+      MAIN_HEIGHT: "1080"
+      SUB_WIDTH: "640"
+      SUB_HEIGHT: "360"
+      SUB_FPS: "15"
+      SUB_KBPS: "600"
+      SUB_GOV: "30"
+    ports:
+      - "CAMERA_IP2:80:80"
 
 volumes:
   printer-status:

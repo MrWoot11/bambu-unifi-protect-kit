@@ -2,6 +2,12 @@
 # own LAN IP *and* MAC via macvlan. Note: the host itself cannot reach macvlan containers;
 # test from another machine.
 #   docker compose up -d --build
+#
+# onvif-<NAME> shares bambu-<NAME>'s network (same IP): it takes port 80 and forwards to
+# go2rtc on 127.0.0.1:1984, so in go2rtc-<NAME>.yaml set `api: listen: ":1984"`.
+# Why the proxy exists: see the comment at the top of the Windows template.
+# NOTE: this macvlan + proxy layout has not been tested on a real install yet (the Windows
+# layout has).
 
 services:
   bambu-status:
@@ -26,6 +32,24 @@ services:
         ipv4_address: CAMERA_IP1
     mac_address: "02:42:c0:a8:00:01"   # locally administered, unique per container
 
+  onvif-NAME1:
+    build: ./onvif-proxy
+    image: onvif-proxy:local
+    container_name: onvif-NAME1
+    restart: unless-stopped
+    network_mode: "service:bambu-NAME1"
+    depends_on: [bambu-NAME1]
+    environment:
+      UPSTREAM: 127.0.0.1:1984
+      UPSTREAM_AUTH: ONVIF_USER:ONVIF_PASS
+      MAIN_WIDTH: "1920"        # real main stream size (ffprobe)
+      MAIN_HEIGHT: "1080"
+      SUB_WIDTH: "640"          # real NAME1_sub size (ffprobe)
+      SUB_HEIGHT: "360"
+      SUB_FPS: "15"
+      SUB_KBPS: "600"
+      SUB_GOV: "30"
+
   bambu-NAME2:
     image: alexxit/go2rtc:latest
     container_name: bambu-NAME2
@@ -38,6 +62,24 @@ services:
       lan:
         ipv4_address: CAMERA_IP2
     mac_address: "02:42:c0:a8:00:02"
+
+  onvif-NAME2:
+    build: ./onvif-proxy
+    image: onvif-proxy:local
+    container_name: onvif-NAME2
+    restart: unless-stopped
+    network_mode: "service:bambu-NAME2"
+    depends_on: [bambu-NAME2]
+    environment:
+      UPSTREAM: 127.0.0.1:1984
+      UPSTREAM_AUTH: ONVIF_USER:ONVIF_PASS
+      MAIN_WIDTH: "1920"
+      MAIN_HEIGHT: "1080"
+      SUB_WIDTH: "640"
+      SUB_HEIGHT: "360"
+      SUB_FPS: "15"
+      SUB_KBPS: "600"
+      SUB_GOV: "30"
 
 networks:
   lan:
