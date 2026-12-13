@@ -16,10 +16,5 @@ streams:
   # Keep "-f mpegts -": publishing back with "-f rtsp {output}" stalls and restarts every ~25 s.
   NAME: 'exec:ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i rtsps://bblp:ACCESS_CODE@PRINTER_IP:322/streaming/live/1 -an -vf drawtext=fontfile=/usr/share/fonts/droid/DroidSans-Bold.ttf:textfile=/status/NAME.txt:reload=1:expansion=none:fontsize=40:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=14:x=24:y=24 -c:v libx264 -preset veryfast -tune zerolatency -x264-params sliced-threads=0:slices=1 -profile:v high -pix_fmt yuv420p -g 60 -b:v 4M -maxrate 6M -bufsize 8M -f mpegts -'
 
-  # Low-res substream = second ONVIF profile. Without it Protect uses the 1080p stream for its
-  # Medium/Low slots too, and tiles in the phone app's multiview stay grey. Scaled from the stream
-  # above, so it keeps the status line (~0.1 CPU core). Protect only reads profiles at adoption.
-  NAME_sub: 'exec:ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i rtsp://127.0.0.1:554/NAME -an -vf scale=640:-2,fps=15 -c:v libx264 -preset veryfast -tune zerolatency -x264-params sliced-threads=0:slices=1 -profile:v main -pix_fmt yuv420p -g 30 -b:v 600k -maxrate 900k -bufsize 1200k -f mpegts -'
-
   # Without the status overlay (no re-encode, ~0 CPU), use this instead:
   # NAME: rtspx://bblp:ACCESS_CODE@PRINTER_IP:322/streaming/live/1

@@ -98,7 +98,7 @@ shared copy of the kit.
 | `New-NetIPAddress` fails on the NIC | NIC is on DHCP, or the session isn't elevated. `setup-network.ps1` handles both when run as admin. |
 | Port 322 closed | LAN Only Liveview is off on the printer. |
 | Two cameras share one MAC (Windows mode) | Worked fine in Protect: both adopted as separate cameras. If a Protect version merges them, use the Linux/macvlan template in a Hyper-V VM with `Set-VMNetworkAdapter -MacAddressSpoofing On`. |
-| Camera plays when opened, but its tile is grey in the phone app's multiview | No low-res substream: Protect maps the 1080p stream to its Low slot. Keep the `NAME_sub` stream in the template (second ONVIF profile). Protect reads profiles only at adoption: remove and re-adopt an already-adopted camera. |
+| Camera plays when opened and in the **web** Live View, but its tile is grey in the **iPhone app's** multiview | Not fixed. Nothing reaches go2rtc when the app grid opens: Protect draws it from its existing connection. A 640×360 second ONVIF profile did not help (go2rtc advertises every profile as 1920×1080, so Protect can't tell them apart). Tell the user: use the web Live View, or tap the tile in the app. |
 | Overlay status looks wrong for the printer | Printer IPs/names swapped. Verify with the user (step 3). |
 
 ## Facts worth knowing
