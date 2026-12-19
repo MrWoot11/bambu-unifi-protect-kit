@@ -8,6 +8,10 @@
 #   Unregister-ScheduledTask -TaskName 'Bambu cameras watchdog' -Confirm:$false
 
 $ErrorActionPreference = 'Stop'
+$me = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'This PowerShell is not elevated. Right-click PowerShell, choose "Run as administrator", and run this script again.'
+}
 $taskName = 'Bambu cameras watchdog'
 $script = Join-Path $PSScriptRoot 'watchdog.ps1'
 if (-not (Test-Path $script)) { throw "watchdog.ps1 not found next to this script" }
@@ -24,7 +28,10 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
     -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -MultipleInstances IgnoreNew -StartWhenAvailable
 
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $every5, $boot -Settings $settings `
-    -User $cred.UserName -Password $cred.GetNetworkCredential().Password -RunLevel Limited -Force | Out-Null
+    -User $cred.UserName -Password $cred.GetNetworkCredential().Password -RunLevel Limited -Force -ErrorAction Stop | Out-Null
 
 Get-ScheduledTask -TaskName $taskName | Format-Table TaskName, State, @{n='RunAs';e={$_.Principal.UserId}}, @{n='Logon';e={$_.Principal.LogonType}}
-"Registered. watchdog.ps1 runs every 5 minutes; see watchdog.log in the kit folder."
+if ((Get-ScheduledTask -TaskName $taskName).Principal.LogonType -ne 'Password') {
+    throw "The task was not updated: it does not run whether you are logged on or not."
+}
+"Registered. watchdog.ps1 runs every 5 minutes, logged on or not; see watchdog.log in the kit folder."
