@@ -18,7 +18,7 @@ No Home Assistant or cloud. It runs in Docker on an always-on machine on the sam
 - UniFi Protect (third-party camera adoption)
 - An always-on Windows or Linux machine with Docker (Docker Desktop on Windows, Linux-container mode)
 - One unused IP address on your LAN per printer (outside DHCP)
-- Admin rights on that machine (for the network and boot-start scripts)
+- Admin rights on that machine (for the network, boot-start and watchdog scripts)
 
 ## Setting it up with Claude
 1. Unzip this folder on the machine that will run it.
@@ -26,9 +26,10 @@ No Home Assistant or cloud. It runs in Docker on an always-on machine on the sam
 3. Say: **"Read CLAUDE.md and set this up."**
 
 Claude asks for your printer details and IPs, checks the printers, and writes the configs.
-It also starts the containers and verifies each camera end to end. It stops twice for you
-to run a script as administrator: one for the network and one to make Docker start at boot.
-Then it tells you how to adopt the cameras in Protect.
+It also starts the containers and verifies each camera end to end. On Windows it stops
+three times for you to run a script as administrator: one for the network, one to make
+Docker start at boot, and one for a watchdog that brings the cameras back by itself if a
+container or Docker crashes. Then it tells you how to adopt the cameras in Protect.
 
 ## Setting it up by hand
 Everything Claude follows is in `CLAUDE.md`, step by step, so you can follow it yourself too.
@@ -40,3 +41,6 @@ Everything Claude follows is in `CLAUDE.md`, step by step, so you can follow it 
   status from these cameras.
 - The files Claude fills in (`go2rtc-*.yaml`, `docker-compose.yml`, `status/printers.json`)
   contain your printer access codes. Don't share them.
+- On Windows, `scripts/watchdog.ps1` checks the cameras every 5 minutes. It restarts
+  anything missing and rebuilds Docker images that got corrupted (seen after an unclean
+  shutdown). What it did is in `watchdog.log`.
