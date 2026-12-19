@@ -29,6 +29,7 @@ printer ──MQTT  :8883─► bambu-status (writes /status/<name>.txt)
 | `onvif-proxy/` | small proxy on port 80 in front of each go2rtc. It fixes the stream sizes go2rtc reports and logs in for Protect's snapshots. Without it, tiles in the iPhone app grid stay grey. |
 | `scripts/setup-network.ps1` | **admin**: secondary IPs + firewall (Windows) |
 | `scripts/setup-docker-autostart.ps1` | **admin**: start Docker Desktop at boot without login (Windows) |
+| `scripts/watchdog.ps1` + `scripts/setup-watchdog.ps1` | **admin** (setup only): every 5 min, restarts missing/stopped containers and repairs corrupted local images (Windows) |
 | `scripts/get-printer-serial.ps1` | reads printer serials (needed for MQTT) |
 | `scripts/test-camera.ps1` | end-to-end check of one camera as Protect sees it |
 
@@ -90,7 +91,15 @@ shared copy of the kit.
    (`AutoStart:false` in `%APPDATA%\Docker\settings-store.json`, after a backup, and remove the
    `Docker Desktop` value under `HKCU:\Software\Microsoft\Windows\CurrentVersion\Run`).
 
-8. **Protect adoption (tell the user):** Protect → Settings → System → enable
+8. **Watchdog (Windows).** Ask the user to run `scripts\setup-watchdog.ps1` as admin (it prompts
+   for their Windows password; they type it). It registers *Bambu cameras watchdog*, which runs
+   `scripts\watchdog.ps1` every 5 minutes: starts Docker Desktop if the engine is down, runs
+   `docker compose up -d` if a kit container is missing/stopped/unhealthy, and rebuilds the
+   local images if Docker reports them corrupted (at most once per 6 h). Log: `watchdog.log` in
+   the kit folder. Test: `docker rm -f onvif-<name>`, run `scripts\watchdog.ps1` once by hand,
+   and the container should be back with a `PROBLEM: onvif-<name> missing` line in the log.
+
+9. **Protect adoption (tell the user):** Protect → Settings → System → enable
    *Discover Third-Party Cameras*. Then on the UniFi Devices page click the **?** icon →
    *try advanced adoption* → camera IP, port 80, ONVIF username/password. One per camera.
    The wording differs between Protect versions.
@@ -107,6 +116,7 @@ shared copy of the kit.
 | Camera plays when opened, but its tile is grey in the **iPhone app's** grid (on the camera page: a play button) | The grid draws third-party cameras from snapshots. Protect sends a **garbled Basic login** when fetching a third-party snapshot URL, go2rtc answers 401, and Protect's `/proxy/protect/api/cameras/<id>/snapshot` returns 500. Fixed by `onvif-proxy` with `UPSTREAM_AUTH` (logs in itself, for `/api/frame.jpeg` only). Check: that Protect endpoint should return 200 image/jpeg. Tried first with no effect: audio track, faster keyframes, a low-res substream. After the fix, the iPhone grid shows a **still** that refreshes, not live video; tapping plays live. The web Live View plays them live. Protect's "Stream Compatibility Mode" = Improved didn't change the app. Nothing found on the bridge side to make the app grid live. |
 | Web view keeps reloading the stream every few seconds | A separately re-encoded low-res `_sub` profile (640 wide, 15 fps): Protect used it as its Low channel but dropped and reopened that connection about every 10 s. Watch the consumer ids in go2rtc `/api/streams`: Protect's (UA `Media Server (www.ui.com)`) should keep the same id. Fix: one profile only, the main stream. If a camera was already adopted with a `_sub` profile, serve the main stream under that name (`<name>_sub: rtsp://127.0.0.1:554/<name>`) rather than re-adopting. |
 | ONVIF reports 1920×1080 / 8 Mbps for any stream | go2rtc reports every profile like that. `onvif-proxy` reports the real size (MAIN_WIDTH/MAIN_HEIGHT). Protect reads profiles only at adoption. |
+| A camera container is gone (not even in `docker ps -a`), its `onvif-<name>` returns 502 `[Errno -3]`, every container shows the same short uptime, Docker Desktop shows an error dialog | Docker engine restarts caused by **corrupted local images** after an unclean shutdown. Docker Desktop's VM log (`%LOCALAPPDATA%\Docker\log\vm\init.log*`) shows `invalid desc sha256:… invalid character '\x00'` for `onvif-proxy:local` / `bambu-status:local`, and a rebuild fails with `wrong diff id calculated on extraction` (the `python:3.12-alpine` base is damaged too). Fix: `compose down`, `docker image rm -f` the two local images **and** `python:3.12-alpine`, `docker builder prune -af`, `docker pull python:3.12-alpine`, `compose build --no-cache`, `up -d`. `scripts\watchdog.ps1` does this by itself. |
 | Overlay status looks wrong for the printer | Printer IPs/names swapped. Verify with the user (step 3). |
 
 ## Facts worth knowing
